@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIP Planner · step-up SIPs, goals and lump sums</title>
+  <meta name="description" content="Plan step-up SIPs, work out the monthly SIP for a goal, and compare lump sum with SIP. Indian number format, inflation-adjusted." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>SIP Planner</h1>
+    <p>What a monthly SIP grows into, what a goal really costs once inflation is counted, and what you give up by spreading a lump sum out.</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-sip" aria-selected="true" data-view="sip">Step-up SIP</button>
+    <button role="tab" id="tab-goal" aria-selected="false" data-view="goal">Goal planner</button>
+    <button role="tab" id="tab-compare" aria-selected="false" data-view="compare">Lump sum vs SIP</button>
+  </nav>
+
+  <main>
+    <!-- Step-up SIP -->
+    <section class="view" id="view-sip">
+      <form class="inputs" id="f-sip">
+        <label>Monthly SIP (₹)<input id="sip-amount" type="number" min="100" step="100" value="5000" /></label>
+        <label>Yearly step-up (%)<input id="sip-step" type="number" min="0" max="50" step="1" value="10" /></label>
+        <label>Expected return (% a year)<input id="sip-ret" type="number" min="0" max="30" step="0.5" value="12" /></label>
+        <label>Years<input id="sip-years" type="number" min="1" max="50" step="1" value="15" /></label>
+        <label>Inflation (%)<input id="sip-inf" type="number" min="0" max="15" step="0.5" value="6" /></label>
+      </form>
+      <div class="stats" id="sip-stats"></div>
+      <figure class="chart">
+        <svg id="sip-chart" role="img" aria-label="Invested amount and portfolio value by year"></svg>
+        <figcaption><span class="key k-val"></span>Portfolio value <span class="key k-inv"></span>Money put in</figcaption>
+      </figure>
+      <details>
+        <summary>Year-by-year table</summary>
+        <div class="scroll"><table id="sip-table"></table></div>
+      </details>
+    </section>
+
+    <!-- Goal -->
+    <section class="view" id="view-goal" hidden>
+      <form class="inputs" id="f-goal">
+        <label>Goal in today's money (₹)<input id="goal-target" type="number" min="1000" step="10000" value="2500000" /></label>
+        <label>Years to goal<input id="goal-years" type="number" min="1" max="50" value="8" /></label>
+        <label>Expected return (% a year)<input id="goal-ret" type="number" min="0" max="30" step="0.5" value="12" /></label>
+        <label>Inflation (%)<input id="goal-inf" type="number" min="0" max="15" step="0.5" value="6" /></label>
+        <label>Yearly step-up (%)<input id="goal-step" type="number" min="0" max="50" value="10" /></label>
+      </form>
+      <div class="stats" id="goal-stats"></div>
+      <p class="note" id="goal-note"></p>
+    </section>
+
+    <!-- Compare -->
+    <section class="view" id="view-compare" hidden>
+      <form class="inputs" id="f-cmp">
+        <label>Total amount (₹)<input id="cmp-amount" type="number" min="1000" step="10000" value="600000" /></label>
+        <label>Spread SIP over (months)<input id="cmp-months" type="number" min="2" max="120" value="12" /></label>
+        <label>Expected return (% a year)<input id="cmp-ret" type="number" min="0" max="30" step="0.5" value="12" /></label>
+        <label>Horizon (years)<input id="cmp-years" type="number" min="1" max="50" value="10" /></label>
+      </form>
+      <div class="bars" id="cmp-bars"></div>
+      <p class="note">With a steady return, investing earlier always wins. SIPs earn their keep in real markets, where spreading the money out protects you from putting it all in at a peak.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Returns here are assumptions, not predictions, and nothing on this page is investment advice. Made by Abhigyan Chaturvedi.
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
