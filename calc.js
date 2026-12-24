@@ -38,6 +38,20 @@ export function lumpSum({ amount, returnPct, years }) {
 }
 
 /**
+ * The same amount split into equal instalments over `months`, then left alone
+ * until `years` is up. Instalments can't run past the end, so a longer spread
+ * is shortened to fit, and `months` in the result says what was used.
+ */
+export function spreadOut({ amount, months, returnPct, years }) {
+  const total = years * 12;
+  const used = Math.min(months, total);
+  const r = monthlyRate(returnPct);
+  let value = 0;
+  for (let m = 0; m < used; m++) value = (value + amount / used) * (1 + r);
+  return { months: used, value: value * Math.pow(1 + r, total - used) };
+}
+
+/**
  * Starting monthly SIP needed to reach `target` (in today's money) after
  * `years`, given inflation and a yearly step-up. Value is linear in the
  * starting SIP, so one run at Rs 1 is enough.

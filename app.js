@@ -1,7 +1,22 @@
-import { stepUpSip, lumpSum, requiredSip, monthlyRate } from "./calc.js";
+import { stepUpSip, lumpSum, requiredSip, spreadOut } from "./calc.js";
+import { setupTabs } from "./tabs.js";
 
 const $ = (id) => document.getElementById(id);
-const num = (id) => Math.max(0, parseFloat($(id).value) || 0);
+
+// Reads a box and keeps it inside its own limits, so a half-typed or silly number can't break the maths.
+function num(id) {
+  const box = $(id), min = Number(box.min), max = Number(box.max);
+  const typed = Number.parseFloat(box.value);
+  const value = Math.min(max, Math.max(min, Number.isFinite(typed) ? typed : min));
+  const off = typed !== value;
+  if (off) box.setAttribute("aria-invalid", "true");
+  else box.removeAttribute("aria-invalid");
+  let hint = box.parentElement.querySelector(".hint");
+  if (off && !hint) box.parentElement.append((hint = Object.assign(document.createElement("span"), { className: "hint" })));
+  if (hint) hint.textContent = off ? `Enter ${inr.format(min)} to ${inr.format(max)}. Using ${inr.format(value)} for now.` : "";
+  return value;
+}
+const whole = (id) => Math.round(num(id));
 
 // ₹ in the Indian system, short form for big numbers (12.3 L, 1.45 Cr).
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -13,15 +28,6 @@ function money(x, short = false) {
 function stat(label, value, sub = "") {
   return `<div class="stat"><span>${label}</span><strong>${value}</strong>${sub ? `<em>${sub}</em>` : ""}</div>`;
 }
-
-// ---------- Tabs ----------
-document.querySelectorAll(".tabs button").forEach((b) =>
-  b.addEventListener("click", () => {
-    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
-    document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== `view-${b.dataset.view}`));
-    try { localStorage.setItem("sip-tab", b.dataset.view); } catch {}
-  })
-);
 
 // ---------- Step-up SIP ----------
 function drawChart(svg, rows) {
@@ -48,7 +54,7 @@ function drawChart(svg, rows) {
 
 let lastRows = [];
 function renderSip() {
-  const p = { monthly: num("sip-amount"), stepUpPct: num("sip-step"), returnPct: num("sip-ret"), years: Math.max(1, Math.round(num("sip-years"))), inflationPct: num("sip-inf") };
+  const p = { monthly: num("sip-amount"), stepUpPct: num("sip-step"), returnPct: num("sip-ret"), years: whole("sip-years"), inflationPct: num("sip-inf") };
   const rows = stepUpSip(p);
   const last = rows.at(-1);
   lastRows = rows;
@@ -66,7 +72,7 @@ function renderSip() {
 
 // ---------- Goal ----------
 function renderGoal() {
-  const p = { target: num("goal-target"), years: Math.max(1, Math.round(num("goal-years"))), returnPct: num("goal-ret"), inflationPct: num("goal-inf"), stepUpPct: num("goal-step") };
+  const p = { target: num("goal-target"), years: whole("goal-years"), returnPct: num("goal-ret"), inflationPct: num("goal-inf"), stepUpPct: num("goal-step") };
   const flat = requiredSip({ ...p, stepUpPct: 0 });
   const stepped = requiredSip(p);
   $("goal-stats").innerHTML =
@@ -78,32 +84,58 @@ function renderGoal() {
 
 // ---------- Compare ----------
 function renderCompare() {
-  const amount = num("cmp-amount"), months = Math.max(2, Math.round(num("cmp-months"))), ret = num("cmp-ret"), years = Math.max(1, Math.round(num("cmp-years")));
-  const totalMonths = years * 12;
-  const r = monthlyRate(ret), per = amount / months;
-  let sip = 0;
-  for (let m = 0; m < Math.min(months, totalMonths); m++) sip = (sip + per) * (1 + r);
-  sip *= Math.pow(1 + r, Math.max(0, totalMonths - months));
+  const amount = num("cmp-amount"), ret = num("cmp-ret"), years = whole("cmp-years");
+  const { months, value: sip } = spreadOut({ amount, months: whole("cmp-months"), returnPct: ret, years });
   const lump = lumpSum({ amount, returnPct: ret, years });
   const max = Math.max(lump, sip);
   const bar = (label, v, cls) => `<div class="bar"><span>${label}</span><div><i class="${cls}" style="width:${(v / max) * 100}%"></i></div><strong>${money(v, true)}</strong></div>`;
   $("cmp-bars").innerHTML = bar("Lump sum today", lump, "a") + bar(`SIP over ${months} months`, sip, "b");
+  $("cmp-note").textContent = `On these numbers, spreading it out costs ${money(lump - sip, true)}.` + (months < whole("cmp-months") ? ` The SIP is shortened to ${months} months so it fits inside ${years} ${years === 1 ? "year" : "years"}.` : "");
 }
 
-// ---------- Wiring + remembered inputs ----------
+// ---------- Tabs ----------
+let view = "sip";
+const openTab = setupTabs((name) => {
+  view = name;
+  try { localStorage.setItem("sip-tab", name); } catch {}
+});
+
+// ---------- Wiring, remembered inputs and shared links ----------
 const forms = { "f-sip": renderSip, "f-goal": renderGoal, "f-cmp": renderCompare };
 const KEY = "sip-planner-inputs";
+const boxes = [...document.querySelectorAll("main input")];
 let saved = {};
-try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
-document.querySelectorAll("input").forEach((i) => { if (saved[i.id] != null) i.value = saved[i.id]; });
-Object.entries(forms).forEach(([id, fn]) => {
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") ?? {}; } catch {}
+const link = new URLSearchParams(location.search);
+for (const box of boxes) {
+  const value = link.get(box.id) ?? saved[box.id];
+  if (value != null) box.value = value;
+}
+for (const [id, render] of Object.entries(forms)) {
   $(id).addEventListener("input", (e) => {
     saved[e.target.id] = e.target.value;
     try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
-    fn();
+    $("shared").textContent = "";
+    render();
   });
   $(id).addEventListener("submit", (e) => e.preventDefault());
-  fn();
-});
+  render();
+}
 new ResizeObserver(() => lastRows.length && drawChart($("sip-chart"), lastRows)).observe($("sip-chart"));
-try { const t = localStorage.getItem("sip-tab"); if (t) document.querySelector(`[data-view="${t}"]`)?.click(); } catch {}
+
+let remembered = null;
+try { remembered = localStorage.getItem("sip-tab"); } catch {}
+openTab(link.get("tab") ?? remembered);
+
+$("share").addEventListener("click", async () => {
+  const url = new URL(location.pathname, location.href);
+  url.searchParams.set("tab", view);
+  for (const box of $(`view-${view}`).querySelectorAll("input")) url.searchParams.set(box.id, box.value);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $("shared").textContent = "Copied. Anyone who opens it sees these numbers.";
+  } catch {
+    history.replaceState(null, "", url);
+    $("shared").textContent = "Your browser blocked copying, so the link is in the address bar.";
+  }
+});
