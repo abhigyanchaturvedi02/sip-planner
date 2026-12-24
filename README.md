@@ -39,7 +39,7 @@ from the `main` branch.
 
 ## How it's built
 
-HTML, CSS and plain JavaScript modules. Charts are hand-drawn SVG.
+HTML, CSS and plain JavaScript modules. Charts are SVG, with no chart library.
 
 | File | Job |
 | --- | --- |
